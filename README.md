@@ -1,228 +1,180 @@
-# Healthcare Claims Cost Predictor — Student Starter
-
-Over eight weeks you will build a machine learning system that predicts which health-plan members are likely to become high-cost and deploy it as a public REST API that anyone can call.
-
-
-
-The data is entirely synthetic. It is generated on your own machine, no real patients, no PHI. That is exactly why this repo can be public. When you work with real claims data in a job, none of it goes anywhere near GitHub.
-
+# Healthcare Claims Cost Predictor
+ 
+An end-to-end machine learning system that predicts which health-plan members are likely to cost the plan more than **$25,000** in plan-paid claims during a year, deployed as a public REST API.
+ 
+**Live API:** https://claims-cost-predictor.onrender.com/docs
+ 
+Built by **Geofrey Macharia Nyakairu** as part of the Open Avenues Build Fellowship project *Predicting High-Cost Healthcare Members: An End-to-End MLOps Project* (DREAM Venture Labs, Fall 2026), led by Siva Karthik Ramesh.
+ 
+🎓 **Certificate:** I completed the project and received a certificate of completion. [View certificate](LINK-TO-CERTIFICATE)
+ 
+The data is entirely synthetic. No real patients and no protected health information are used, which is why this repository can be public.
+ 
 ---
-
+ 
 ## Table of contents
-
-1. [Start here: environment setup](#start-here-environment-setup)
-2. [How this repo works](#how-this-repo-works)
-3. [Your own cohort](#your-own-cohort)
-4. [The weekly rhythm](#the-weekly-rhythm)
-5. [Git workflow](#git-workflow)
-6. [Running the API locally](#running-the-api-locally)
-7. [What to commit](#what-to-commit)
-8. [Getting help](#getting-help)
-
+ 
+1. [The problem](#the-problem)
+2. [Results](#results)
+3. [How the project is organized](#how-the-project-is-organized)
+4. [Week-by-week summary](#week-by-week-summary)
+5. [Running it locally](#running-it-locally)
+6. [Using the live API](#using-the-api)
+7. [Deployment](#deployment)
+8. [Limits and next steps](#limits-and-next-steps)
+9. [What I learned](#what-i-learned)
 ---
-
-## Start here: environment setup
-
-**→ [SETUP.md](SETUP.md)**
-
-Week 1 is getting a working local environment: claiming the GitHub Student Developer Pack, installing Python 3.11, making your own copy of this repo, creating a virtual environment, setting your assigned seed, and running your first tests. It is a separate guide so you can follow it start to finish without scrolling past things you do not need yet.
-
-Come back here when `python check_env.py` passes.
-
+ 
+## The problem
+ 
+A small group of members drives most of a health plan's spending: in this data, the top 20% of members account for about 49% of costs. The model is built for a **care-management team**, nurses who call high-risk members early. Calls cost money and nurses are limited, so the model ranks members by risk and a threshold decides who gets a call.
+ 
+Only about 6% of members are high-cost, so accuracy is misleading here. A model that predicts "nobody is high-cost" would be 94% accurate and useless. I measured the model with ROC-AUC, precision and recall instead.
+ 
 ---
-
-## How this repo works
-
-Every week has a **starter file** with `TODO`s and a **test file** that tells you
-whether what you wrote is correct. You never have to wait for a session to find
-out if you are on the right track.
-
-| Week | Topic | You fill in | You check with |
+ 
+## Results
+ 
+| Measure | Result |
+|---|---|
+| ROC-AUC on 400 held-out members | **0.97** |
+| ROC-AUC before removing leaky features | 1.0 (a warning sign, not a success) |
+| Recall on high-cost members at the 0.5 default | 0.88 |
+| Chosen threshold (care management) | **0.35** |
+| Fairness, sex (80% rule) | 0.824, pass |
+| Fairness, age bucket (80% rule) | 0.386, fail, mostly from real differences in risk |
+| Automated tests | 73 passing |
+ 
+**Model:** a scikit-learn pipeline (scaling, one-hot encoding and a random forest with balanced class weights).
+ 
+**Final features:** `age_bucket`, `sex`, `region`, `medical_claims`, `pharmacy_claims`, `specialty_drug_fills`, `unique_diagnosis_codes`, `inpatient_claims`.
+ 
+---
+ 
+## How the project is organized
+ 
+Each stage of the project lives in its own file, with its own tests.
+ 
+| File | What it does |
+|---|---|
+| `generate_claims_data.py` | Generates the synthetic members and claims from a seed |
+| `notebooks/week-02-eda.ipynb` | Explores the data before modeling |
+| `features.py` | Builds one row per member from approved claims and records the feature audit |
+| `train.py` | Splits the data, trains the pipeline and saves `model.joblib` |
+| `evaluate.py` | Rebuilds the test set, sweeps thresholds and prices the operating point |
+| `fairness.py` | Audits results by sex and age, and compares a model trained without them |
+| `app/schemas.py` | Defines valid input and output for the API |
+| `app/main.py` | Serves predictions with FastAPI |
+| `tests/` | Checks every stage; GitHub Actions runs them on every push |
+| `render.yaml` | Deployment settings for Render |
+ 
+---
+ 
+## Week-by-week summary
+ 
+| Week | Topic | What I did | Result |
 |---|---|---|---|
-| 1 | Setup ([SETUP.md](SETUP.md)) | — | `python check_env.py` |
-| 2 | The claims domain, EDA | a notebook in `notebooks/` | `pytest tests/test_data.py` |
-| 3 | Features & target leakage | `features.py` | `pytest tests/test_features.py` |
-| 4 | Train a baseline | `train.py` | `pytest tests/test_leakage.py tests/test_model.py` |
-| 5 | Evaluation & thresholds | `evaluate.py` | `pytest tests/test_evaluation.py` |
-| 6 | Fairness audit | `fairness.py` | `pytest tests/test_fairness.py` |
-| 7 | Deploy with FastAPI | `app/schemas.py`, `app/main.py` | `pytest tests/test_api.py` |
-| 8 | Presentations | your slides | your peers |
-
-Three things to know about the tests:
-
-- **A test for code you have not written yet skips — it does not fail.** Early on, most of the suite skips. That is expected. Skips turn into passes as you go.
-- **The failure message is the point.** Each one says what is wrong and where to look. If a message is ever unhelpful,  please call it out. That is a bug in the test and it's not on you.
-
-One deliberate exception: `tests/test_leakage.py` fails from day one. Finding out why is the Week 4 exercise. Leave it alone until then.
-
+| 1 | Setup | Set up the repo, virtual environment and GitHub Actions | Tests run on every push |
+| 2 | Understanding the data | Explored 2,000 members and 21,350 claims | Chose AUC, precision and recall over accuracy |
+| 3 | Features | Rolled claims up to one row per member; audited every column | Found dollar columns that restate the label |
+| 4 | Training | Trained a random forest; removed leaky and duplicate columns | Honest AUC of 0.97 |
+| 5 | Evaluation | Swept thresholds and priced each one ($250 per call, $4,000 per catch) | Chose 0.35 for care management |
+| 6 | Fairness | Applied the 80% rule; retrained without sex and age | Sex passes; age fails; claim counts act as a proxy for age |
+| 7 | Deployment | Built a FastAPI service and deployed it to Render | Live API with input validation |
+| 8 | Presentation | Presented the project and its decisions | Certificate of completion |
+ 
 ---
-
-## Your own cohort
-
-`STUDENT_SEED` controls which synthetic members you get. Everything downstream is specific to your data: prevalence, feature importances, which demographic group the model treats worse, the fairness story you end up writing.
-
-Same seed, same data, byte for byte — reproducibility you can verify: `pytest tests/test_data.py -k seed`. Different seed, genuinely different project.
-
-This means your results will not match your neighbour's, and that is the point. Comparing them ("why is your disparity bigger than mine?") is a real conversation instead of a copying check. Put your seed on your title slide in Week 8.
-
-Changing the seed changes the label, so regenerate **and** retrain afterwards:
-
+ 
+## Running it locally
+ 
+Requires **Python 3.11**.
+ 
 ```bash
-export STUDENT_SEED=7
-python generate_claims_data.py
-python train.py
-```
-
----
-
-## The weekly rhythm
-
-1. `git checkout main && git pull origin main`
-2. `git checkout -b week-04` (see [Git workflow](#git-workflow))
-3. Open the week's starter file and work through the `TODO`s
-4. Run that week's tests until they pass
-5. Commit, push, open a PR in your own repo
-6. Get a peer review, address the comments, merge
-7. Pull `main` back down before starting the next week
-
-Weeks build on each other — Week 5 needs the model your Week 4 code saved — so
-merge each week before branching for the next one.
-
----
-
-## Git workflow
-
-### One branch per week
-
-```bash
-git checkout main
-git pull origin main               # make sure you have last week's merged work
-git checkout -b week-04
-
-# ... work, in small commits ...
-git add -A
-git commit -m "Week 4: stratified split and baseline pipeline"
-git push origin week-04
-```
-
-Then open a pull request into your own `main`. Both sides of the PR should show your username. 
-
-`main` is protected, so this is the only way in: pushing to it directly is rejected, and merging asks for one approval. See [SETUP.md → Step 4](SETUP.md#step-4-protect-your-main-branch).
-
-### If last week's PR is not merged yet
-
-Branch off the previous week's branch instead of `main`, so you keep your own
-work:
-
-```bash
-git checkout week-04
-git checkout -b week-05
-```
-
-### Peer review
-
-You will be paired to review each other's PRs.
-
-> **Open your own PR for a week before you read anyone else's.** This is the
-> one rule that matters. It means nobody sees a solution to a problem they have
-> not already worked through, so there is no reason to go looking early and
-> nothing lost by sharing once you have.
->
-> Note it is *open*, not *merge*. Merging needs your partner's approval, and if
-> you each waited for your own merge before reviewing the other, neither of you
-> could ever merge. Push your work, open the PR, then go and review theirs.
-
-Your reviewer needs to be able to see your repo. If yours is public, they
-already can. If it is private, add them under **Settings → Collaborators**, and
-remove them at the end of the course if you like.
-
-Your seeds are different, so their numbers will never match yours. Do not treat
-a different ROC-AUC or a different disadvantaged group as a mistake — ask how
-they got there.
-
-A useful review is specific. Things worth commenting on:
-
-- Does the relevant test suite pass? Check the green tick on the PR.
-- Any leaky features? Would you defend every column in the feature list?
-- Is the chosen threshold justified with a trade-off, or just asserted?
-- Do the numbers in the write-up come from this person's own seed?
-- Is anything in a notebook that should be in a `.py` file so it can be tested?
-
-"Looks good 👍" is not a review. Ask one real question per PR. It's also great to complement the work done if you think they have a good solution.
-
-### Pulling in course updates
-
-When your Fellow announces an update:
-
-```bash
-git checkout main
-git pull upstream main --no-rebase
-git push origin main
-```
-
-Course updates only touch files you do not edit (`tests/`, docs), so this should be conflict-free. If git does report a conflict, stop and ask rather thanguessing — resolving one badly can lose your work.
-
----
-
-## Running the API locally
-
-From Week 7, once `app/main.py` is implemented:
-
-```bash
+git clone https://github.com/GeofreyMacharia/claims-cost-predictor.git
+cd claims-cost-predictor
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
+ 
+python generate_claims_data.py     # create the synthetic data
+python train.py                    # train and save model.joblib
+pytest -v                          # run all tests
 uvicorn app.main:app --reload --port 8000
 ```
-
-- Interactive docs: http://localhost:8000/docs
-- Liveness check: http://localhost:8000/health
-
+ 
+Then open http://localhost:8000/docs.
+ 
+---
+ 
+## Using the API
+ 
+| Endpoint | Method | What it does |
+|---|---|---|
+| `/health` | GET | Reports whether the model loaded |
+| `/predict` | POST | Scores one member |
+| `/docs` | GET | Interactive documentation |
+ 
+Example request:
+ 
 ```bash
-curl -X POST http://localhost:8000/predict \
+curl -X POST https://claims-cost-predictor.onrender.com/predict \
   -H "Content-Type: application/json" \
   -d '{
     "age_bucket": "50-59",
     "sex": "F",
     "region": "Northeast",
-    "total_claims": 18,
     "medical_claims": 14,
     "pharmacy_claims": 4,
     "specialty_drug_fills": 2,
-    "total_billed_cents": 2400000,
     "unique_diagnosis_codes": 7,
-    "inpatient_claims": 1,
-    "has_specialty_drug": true
+    "inpatient_claims": 1
   }'
 ```
-
-Send the fields **your** model was trained on — if you settled on a different feature list in Week 4, adjust the payload to match. To see the exact list:
-
-```bash
-python -c "import joblib; print(list(joblib.load('model.joblib')['preprocessor'].feature_names_in_))"
+ 
+Example response:
+ 
+```json
+{
+  "is_high_cost": true,
+  "probability": 0.6123,
+  "threshold_dollars": 25000
+}
 ```
-
-### Deploying to Render (Week 7)
-
-`render.yaml` is already set up. In Render: **New → Blueprint**, connect your repo, and set `STUDENT_SEED` to your seed in the dashboard. Render reruns data generation and training on every deploy, so your local `model.joblib` is never uploaded — the cloud service trains its own copy from your code.
-
-The free tier sleeps after 15 minutes of inactivity; the first request after that takes 30–60 seconds. Warm it up before you demo.
-
+ 
+Invalid input, such as an unknown region or a negative claim count, is rejected with a `422` error before it reaches the model.
+ 
+The service runs on Render's free tier, which sleeps after a period of inactivity. The first request after a break can take up to a minute.
+ 
 ---
-
-## What to commit
-
-**Commit:** your starter files, your notebooks, your reports.
-
-**Do not commit:** `data/`, `model.joblib`, `.venv/`, `reports/` output, `__pycache__/`. All of these are already in `.gitignore` — they are generated artifacts, and anyone with your code and your seed can reproduce them exactly. That is the point of a reproducible pipeline.
-
-If `git status` ever shows a 700 KB `.joblib` file as untracked-and-about-to-be-added, something is wrong with your `.gitignore`.
-
+ 
+## Deployment
+ 
+The API is hosted on **Render** and redeploys automatically on every push to `main`.
+ 
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health check:** `/health`
+Two lessons from deploying:
+ 
+- **Pin the Python version.** Render defaults to a newer Python, which forced packages to build from source and failed. A `.python-version` file set to `3.11.9` fixed it.
+- **Pin library versions.** The model must be loaded with the same scikit-learn version it was trained with, or predictions can silently change.
 ---
-
-## Getting help
-
-Bring three things and you will almost always get unstuck fast:
-
-1. What you expected to happen
-2. What actually happened — the **full** error message, copied as text
-3. The output of `python check_env.py`
-
-Asking well is a professional skill. 
+ 
+## Limits and next steps
+ 
+- Features and the label come from the same year. In production, I would build features from last year's claims to predict the coming year.
+- The data is synthetic, so the model needs retesting on real claims.
+- Fairness rates include training rows, so the absolute numbers are optimistic.
+- In production I would score all members at the start of each year, retrain on a schedule, monitor data drift, real outcomes and fairness, and protect health data under HIPAA.
+---
+ 
+## What I learned
+ 
+A perfect score is a question, not an answer. The checks that mattered most were the questions around the model: is this feature known in advance, what does a mistake cost, and who does the model get wrong? Answering those turned a good-looking model into one I can defend.
+ 
+---
+ 
+## Acknowledgements
+ 
+Thanks to Siva Karthik Ramesh for the starter project and guidance, to yvemak7 for code reviews, and to Open Avenues Foundation and DREAM Venture Labs for the fellowship.
+ 
