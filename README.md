@@ -4,11 +4,8 @@ An end-to-end machine learning system that predicts which health-plan members ar
  
 **Live API:** https://claims-cost-predictor.onrender.com/docs
  
-Built by **Geofrey Macharia Nyakairu** as part of the Open Avenues Build Fellowship project *Predicting High-Cost Healthcare Members: An End-to-End MLOps Project* (DREAM Venture Labs, Fall 2026), led by Siva Karthik Ramesh.
- 
-🎓 **Certificate:** I completed the project and received a certificate of completion. [View certificate](LINK-TO-CERTIFICATE)
- 
-The data is entirely synthetic. No real patients and no protected health information are used, which is why this repository can be public.
+🎓 **Certificate:** I completed the project and received a certificate of completion. <img width="2363" height="1320" alt="Predicth Healthcare cost" src="https://github.com/user-attachments/assets/711115cb-0e29-438a-a2b1-84ba6f3d8c35" />
+
  
 ---
  
